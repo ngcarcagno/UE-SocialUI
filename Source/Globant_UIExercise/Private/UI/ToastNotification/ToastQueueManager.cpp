@@ -2,8 +2,6 @@
 
 #include "UI/ToastNotification/ToastQueueManager.h"
 #include "UI/ToastNotification/ToastNotificationWidget.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
-#include "Components/CanvasPanelSlot.h"
 
 void UToastQueueManager::ShowToastWidget(UToastNotificationWidget* ToastWidget)
 {
@@ -41,7 +39,6 @@ UToastNotificationWidget* UToastQueueManager::CreateAndShowToast(TSubclassOf<UTo
         return nullptr;
     }
 
-    // Create widget instance
     UToastNotificationWidget* ToastWidget = CreateWidget<UToastNotificationWidget>(World, ToastClass);
     if (!ToastWidget)
     {
@@ -49,9 +46,7 @@ UToastNotificationWidget* UToastQueueManager::CreateAndShowToast(TSubclassOf<UTo
         return nullptr;
     }
 
-    // Show it
     ShowToastWidget(ToastWidget);
-
     return ToastWidget;
 }
 
@@ -65,36 +60,16 @@ void UToastQueueManager::DisplayToast(UToastNotificationWidget* ToastWidget)
     // Bind to lifetime ended event
     ToastWidget->OnToastLifetimeEnded.AddDynamic(this, &UToastQueueManager::OnToastLifetimeEnded);
 
+    ActiveToasts.Insert(ToastWidget, 0);
+    
     // Add to viewport
     ToastWidget->AddToViewport(100);
+    ToastWidget->ShowToast(0.0f);
+    
+    UpdateToastOffsets();
 
-    // Position toast
-    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(ToastWidget->Slot))
-    {
-        // Anchor to top-right
-        CanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
-        CanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-
-        // Calculate Y position based on stacked toasts
-        float YPosition = StartYPosition;
-        for (UToastNotificationWidget* ActiveToast : ActiveToasts)
-        {
-            if (ActiveToast)
-            {
-                YPosition += ActiveToast->GetToastHeight() + ToastSpacing;
-            }
-        }
-
-        CanvasSlot->SetPosition(FVector2D(XOffset, YPosition));
-    }
-
-    // Add to active list
-    ActiveToasts.Add(ToastWidget);
-
-    // Show the toast (plays animation, starts timer)
-    ToastWidget->ShowToast();
-
-    UE_LOG(LogTemp, Log, TEXT("UToastQueueManager::DisplayToast - Toast displayed (active: %d)"), ActiveToasts.Num());
+    UE_LOG(LogTemp, Log, TEXT("UToastQueueManager::DisplayToast - Toast displayed (active: %d)"), 
+        ActiveToasts.Num());
 }
 
 void UToastQueueManager::OnToastLifetimeEnded(UToastNotificationWidget* ToastWidget)
@@ -103,37 +78,43 @@ void UToastQueueManager::OnToastLifetimeEnded(UToastNotificationWidget* ToastWid
     {
         return;
     }
-
-    // Remove from active list
+    
     ActiveToasts.Remove(ToastWidget);
-
-    // Remove from viewport
     ToastWidget->RemoveFromParent();
 
-    // Reposition remaining toasts
-    RepositionToasts();
-
-    // Process queue
+    // Update offsets for remaining toasts
+    UpdateToastOffsets();
+    
     ProcessQueue();
 
     UE_LOG(LogTemp, Log, TEXT("UToastQueueManager::OnToastLifetimeEnded - Toast removed (remaining: %d)"), ActiveToasts.Num());
 }
 
-void UToastQueueManager::RepositionToasts()
+float UToastQueueManager::CalculateYOffset(int32 ToastIndex) const
 {
-    float CurrentYPosition = StartYPosition;
+    float YOffset = 0.0f;
 
-    for (UToastNotificationWidget* ToastWidget : ActiveToasts)
+    // Calculate cumulative offset based on all toasts above
+    for (int32 i = 0; i < ToastIndex; ++i)
     {
-        if (!ToastWidget)
+        if (ActiveToasts.IsValidIndex(i) && ActiveToasts[i])
         {
-            continue;
+            YOffset += ActiveToasts[i]->GetToastHeight() + ToastSpacing;
         }
+    }
 
-        if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(ToastWidget->Slot))
+    return YOffset;
+}
+
+void UToastQueueManager::UpdateToastOffsets()
+{
+    // Skip index 0 (newest toast, already at Y=0)
+    for (int32 i = 1; i < ActiveToasts.Num(); ++i)
+    {
+        if (UToastNotificationWidget* ToastWidget = ActiveToasts[i])
         {
-            CanvasSlot->SetPosition(FVector2D(XOffset, CurrentYPosition));
-            CurrentYPosition += ToastWidget->GetToastHeight() + ToastSpacing;
+            const float NewYOffset = CalculateYOffset(i);
+            ToastWidget->UpdateYOffset(NewYOffset);
         }
     }
 }
@@ -142,13 +123,12 @@ void UToastQueueManager::ProcessQueue()
 {
     if (ToastQueue.Num() > 0 && ActiveToasts.Num() < MaxVisibleToasts)
     {
-        // Get next toast from queue
         UToastNotificationWidget* NextToast = ToastQueue[0];
         ToastQueue.RemoveAt(0);
 
-        // Show it
         DisplayToast(NextToast);
 
-        UE_LOG(LogTemp, Log, TEXT("UToastQueueManager::ProcessQueue - Processed queued toast (remaining: %d)"), ToastQueue.Num());
+        UE_LOG(LogTemp, Log, TEXT("UToastQueueManager::ProcessQueue - Processed queued toast (remaining: %d)"), 
+        ToastQueue.Num());
     }
 }

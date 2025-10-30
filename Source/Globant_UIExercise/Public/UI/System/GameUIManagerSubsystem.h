@@ -8,7 +8,6 @@
 
 class UFriendsService;
 class UToastQueueManager;
-class UTooltipManager;
 
 /**
  * Subsistema que maneja todos los servicios de UI de manera centralizada
@@ -33,10 +32,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI Manager")
 	UToastQueueManager* GetToastQueueManager() const { return ToastQueueManager; }
 
-	/** Get the global tooltip manager */
-	UFUNCTION(BlueprintCallable, Category = "UI Manager")
-	UTooltipManager* GetTooltipManager() const { return TooltipManager; }
-
 private:
 	/** Friends service instance */
 	UPROPERTY()
@@ -45,8 +40,4 @@ private:
 	/** Global toast queue manager - handles all toast notifications */
 	UPROPERTY()
 	TObjectPtr<UToastQueueManager> ToastQueueManager;
-
-	/** Global tooltip manager - handles all tooltips across UI */
-	UPROPERTY()
-	TObjectPtr<UTooltipManager> TooltipManager;
 };

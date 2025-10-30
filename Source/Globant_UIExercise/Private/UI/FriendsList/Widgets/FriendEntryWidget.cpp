@@ -3,9 +3,14 @@
 #include "UI/FriendsList/Widgets/FriendEntryWidget.h"
 #include "UI/FriendsList/FriendsListTypes.h"
 #include "UI/FriendsList/Widgets/FriendTooltipWidget.h"
-#include "UI/Tooltip/TooltipManager.h"
 #include "Animation/WidgetAnimation.h"
-#include "UI/System/GameUIManagerSubsystem.h"
+
+void UFriendEntryWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	
+	EnsureTooltipCreated();
+}
 
 void UFriendEntryWidget::PlayItemAddAnimation()
 {
@@ -27,11 +32,6 @@ float UFriendEntryWidget::PlayItemRemoveAnimation()
 	return Duration;
 }
 
-void UFriendEntryWidget::SetTooltipManager(UTooltipManager* Manager)
-{
-	TooltipManager = Manager;
-}
-
 void UFriendEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 {
 	IUserObjectListEntry::NativeOnListItemObjectSet(ListItemObject);
@@ -40,6 +40,12 @@ void UFriendEntryWidget::NativeOnListItemObjectSet(UObject* ListItemObject)
 	if (UFriendDataObject* DataObject = Cast<UFriendDataObject>(ListItemObject))
 	{
 		CachedFriendData = DataObject->FriendData;
+		
+		if (TooltipWidgetInstance)
+		{
+			TooltipWidgetInstance->SetFriendTooltipData(CachedFriendData);
+		}
+		
 		BP_OnFriendDataUpdated(CachedFriendData);
 	}
 	else
@@ -53,28 +59,6 @@ void UFriendEntryWidget::NativeOnItemSelectionChanged(bool bIsSelected)
 	IUserObjectListEntry::NativeOnItemSelectionChanged(bIsSelected);
 }
 
-void UFriendEntryWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	
-	// Show tooltip
-	ShowFriendTooltip();
-	
-	// Call Blueprint event
-	BP_OnHoverEnter();
-}
-
-void UFriendEntryWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseLeave(InMouseEvent);
-	
-	// Hide tooltip
-	HideFriendTooltip();
-	
-	// Call Blueprint event
-	BP_OnHoverLeave();
-}
-
 float UFriendEntryWidget::GetAnimationDuration(UWidgetAnimation* Animation) const
 {
 	if (!Animation)
@@ -85,54 +69,20 @@ float UFriendEntryWidget::GetAnimationDuration(UWidgetAnimation* Animation) cons
 	return Animation->GetEndTime();
 }
 
-void UFriendEntryWidget::ShowFriendTooltip()
+void UFriendEntryWidget::EnsureTooltipCreated()
 {
-	if (!TooltipManager)
-	{
-		if (const UGameInstance* GameInstance = GetGameInstance())
-		{
-			if (const UGameUIManagerSubsystem* UIManagerSubsystem = GameInstance->GetSubsystem<UGameUIManagerSubsystem>())
-			{
-				TooltipManager = UIManagerSubsystem->GetTooltipManager();
-			}
-		}
-	}
-    
-	if (!TooltipManager || !TooltipWidgetClass)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("UFriendEntryWidget::ShowFriendTooltip - TooltipManager or TooltipWidgetClass is null"));
-		return;
-	}
-    
-	// Create or reuse tooltip
-	if (!ActiveTooltip || !ActiveTooltip->IsInViewport())
-	{
-		ActiveTooltip = Cast<UFriendTooltipWidget>(
-			TooltipManager->CreateAndShowTooltipAtPosition(TooltipWidgetClass, FVector2D::ZeroVector)
-		);
-	}
-
-	// Set friend data
-	if (ActiveTooltip)
-	{
-		ActiveTooltip->SetFriendTooltipData(CachedFriendData);
-        
-		// ✅ MOSTRAR ANCLADO AL WIDGET (no al mouse)
-		TooltipManager->ShowTooltipAnchoredToWidget(ActiveTooltip, this, ETooltipAnchor::Bottom);
-	}
-
-	UE_LOG(LogTemp, Verbose, TEXT("UFriendEntryWidget::ShowFriendTooltip - Showing anchored tooltip for %s"), 
-		*CachedFriendData.Nickname.ToString());
-}
-
-void UFriendEntryWidget::HideFriendTooltip()
-{
-	if (!TooltipManager)
+	if (TooltipWidgetInstance || !TooltipWidgetClass)
 	{
 		return;
 	}
-
-	TooltipManager->HideTooltip();
-
-	UE_LOG(LogTemp, Verbose, TEXT("UFriendEntryWidget::HideFriendTooltip - Hiding tooltip"));
+	
+	TooltipWidgetInstance = CreateWidget<UFriendTooltipWidget>(this, TooltipWidgetClass);
+	
+	if (TooltipWidgetInstance)
+	{
+		TooltipWidgetInstance->SetFriendTooltipData(CachedFriendData);
+		SetToolTip(TooltipWidgetInstance);
+		
+		UE_LOG(LogTemp, Log, TEXT("UFriendEntryWidget::EnsureTooltipCreated - Tooltip set using native system"));
+	}
 }

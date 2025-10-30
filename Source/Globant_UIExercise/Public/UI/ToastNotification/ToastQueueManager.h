@@ -10,8 +10,7 @@ class UToastNotificationWidget;
 
 /**
  * Manages a queue of toast notifications
- * Generic - works with any UToastNotificationWidget derived class
- * Handles stacking, positioning, and queuing
+ * Only handles vertical stacking - animations/positioning handled by widget
  */
 UCLASS()
 class GLOBANT_UIEXERCISE_API UToastQueueManager : public UObject
@@ -36,14 +35,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Toast Queue|Settings")
     float ToastSpacing = 10.0f;
 
-    /** Starting Y position for first toast (from top of screen) */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Toast Queue|Settings")
-    float StartYPosition = 100.0f;
-
-    /** X position for toasts (from right edge, negative value) */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Toast Queue|Settings")
-    float XOffset = -20.0f;
-
 private:
     /** Currently visible toasts */
     UPROPERTY()
@@ -60,8 +51,11 @@ private:
     UFUNCTION()
     void OnToastLifetimeEnded(UToastNotificationWidget* ToastWidget);
 
-    /** Reposition all active toasts */
-    void RepositionToasts();
+    /** Calculate Y offset for a toast based on stack position */
+    float CalculateYOffset(int32 ToastIndex) const;
+
+    /** Update Y offsets for all active toasts */
+    void UpdateToastOffsets();
 
     /** Process next toast in queue */
     void ProcessQueue();

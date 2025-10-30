@@ -26,7 +26,7 @@ void UFriendsService::Initialize()
 			RandomConnectionTimerHandle,
 			this,
 			&UFriendsService::OnRandomConnectionTick,
-			FMath::RandRange(3.0f, 8.0f),
+			FMath::RandRange(1.0f, 5.0f),
 			true
 		);
 	}
@@ -119,7 +119,7 @@ void UFriendsService::OnRandomConnectionTick()
 
 FText UFriendsService::GetRandomActivity() const
 {
-	// Pool de actividades posibles (estilo Fortnite)
+	// Pool de actividades posibles
 	static const TArray<FString> Activities = {
 		TEXT("Playing Battle Royale"),
 		TEXT("Playing Zero Build"),

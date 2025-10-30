@@ -68,6 +68,9 @@ DerivedDataCache/*
 *.VC.opendb
 *.VC.db
 
+#Jetbrains
+.idea/*
+
 # Local Plugins
 **/Plugins/**/Intermediate/*
 **/Plugins/**/Binaries/*

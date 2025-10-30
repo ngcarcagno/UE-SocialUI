@@ -9,7 +9,7 @@ void UToastNotificationWidget::NativeConstruct()
     Super::NativeConstruct();
 }
 
-void UToastNotificationWidget::ShowToast()
+void UToastNotificationWidget::ShowToast(float YOffset)
 {
     // Play entry animation
     if (ToastEntryAnimation)
@@ -17,33 +17,30 @@ void UToastNotificationWidget::ShowToast()
         PlayAnimation(ToastEntryAnimation);
     }
 
-    // Call Blueprint event
-    BP_OnToastShow();
+    // Notify Blueprint with Y offset (designer positions widget)
+    BP_OnToastShow(YOffset);
 
     // Start lifetime timer
-    if (ToastDuration > 0.0f)
+    if (ToastDuration > 0.0f && GetWorld())
     {
-        if (UWorld* World = GetWorld())
-        {
-            World->GetTimerManager().SetTimer(
-                LifetimeTimerHandle,
-                this,
-                &UToastNotificationWidget::OnLifetimeExpired,
-                ToastDuration,
-                false
-            );
-        }
+        GetWorld()->GetTimerManager().SetTimer(
+            LifetimeTimerHandle,
+            this,
+            &UToastNotificationWidget::OnLifetimeExpired,
+            ToastDuration,
+            false
+        );
     }
 
-    UE_LOG(LogTemp, Verbose, TEXT("UToastNotificationWidget::ShowToast - Toast shown"));
+    UE_LOG(LogTemp, Verbose, TEXT("UToastNotificationWidget::ShowToast - Y offset: %f"), YOffset);
 }
 
 void UToastNotificationWidget::HideToast()
 {
-    // Clear lifetime timer if still active
-    if (UWorld* World = GetWorld())
+    // Clear lifetime timer
+    if (GetWorld())
     {
-        World->GetTimerManager().ClearTimer(LifetimeTimerHandle);
+        GetWorld()->GetTimerManager().ClearTimer(LifetimeTimerHandle);
     }
 
     // Play exit animation
@@ -54,30 +51,31 @@ void UToastNotificationWidget::HideToast()
         PlayAnimation(ToastExitAnimation);
     }
 
-    // Call Blueprint event
     BP_OnToastHide();
 
-    // Schedule completion callback after animation
-    if (ExitDuration > 0.0f)
+    // Schedule completion callback
+    if (ExitDuration > 0.0f && GetWorld())
     {
-        if (UWorld* World = GetWorld())
-        {
-            World->GetTimerManager().SetTimer(
-                ExitAnimationTimerHandle,
-                this,
-                &UToastNotificationWidget::OnExitAnimationComplete,
-                ExitDuration,
-                false
-            );
-        }
+        GetWorld()->GetTimerManager().SetTimer(
+            ExitAnimationTimerHandle,
+            this,
+            &UToastNotificationWidget::OnExitAnimationComplete,
+            ExitDuration,
+            false
+        );
     }
     else
     {
-        // No animation, complete immediately
         OnExitAnimationComplete();
     }
 
     UE_LOG(LogTemp, Verbose, TEXT("UToastNotificationWidget::HideToast - Toast hiding"));
+}
+
+void UToastNotificationWidget::UpdateYOffset(float NewYOffset)
+{
+    // Notify Blueprint to reposition (with smooth animation if desired)
+    BP_OnYOffsetChanged(NewYOffset);
 }
 
 float UToastNotificationWidget::GetToastHeight() const
@@ -87,12 +85,7 @@ float UToastNotificationWidget::GetToastHeight() const
 
 float UToastNotificationWidget::GetAnimationDuration(UWidgetAnimation* Animation) const
 {
-    if (!Animation)
-    {
-        return 0.0f;
-    }
-    
-    return Animation->GetEndTime();
+    return Animation ? Animation->GetEndTime() : 0.0f;
 }
 
 void UToastNotificationWidget::OnLifetimeExpired()
@@ -102,11 +95,8 @@ void UToastNotificationWidget::OnLifetimeExpired()
 
 void UToastNotificationWidget::OnExitAnimationComplete()
 {
-    // Notify manager that this toast is done
     OnToastLifetimeEnded.Broadcast(this);
-
-    // Call Blueprint event
     BP_OnToastHidden();
 
-    UE_LOG(LogTemp, Verbose, TEXT("UToastNotificationWidget::OnExitAnimationComplete - Toast lifetime ended"));
+    UE_LOG(LogTemp, Verbose, TEXT("UToastNotificationWidget::OnExitAnimationComplete - Lifetime ended"));
 }

@@ -12,7 +12,6 @@ class UFriendsListViewModel;
 class UListView;
 class UFriendDataObject;
 class UToastQueueManager;
-class UTooltipManager;
 struct FFriendData;
 
 /**
@@ -50,15 +49,17 @@ protected:
 	/** Called BEFORE an item is removed */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Friends List|Events", meta = (DisplayName = "On Item Removed Animation"))
 	void BP_OnItemRemoved(UListView* TargetListView, UUserWidget* EntryWidget);
+	
+	/** Called when friend counts change */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Friends List|Events", 
+		meta = (DisplayName = "On Friend Counts Updated"))
+	void BP_OnFriendCountsUpdated(int32 ConnectedCount, int32 DisconnectedCount);
 
 private:
 	// References to global managers (not owned)
 	UPROPERTY()
 	TObjectPtr<UToastQueueManager> ToastQueueManagerRef;
-
-	UPROPERTY()
-	TObjectPtr<UTooltipManager> TooltipManagerRef;
-
+	
 	UPROPERTY()
 	TMap<FString, TObjectPtr<UFriendDataObject>> ConnectedFriendsMap;
 
@@ -73,6 +74,9 @@ private:
 
 	UFUNCTION()
 	void OnFriendDisconnectedEvent(const FFriendData& FriendData);
+
+	/** Notify count changes */
+	void NotifyFriendCountsChanged();
 
 	/** Initial population of both lists */
 	void PopulateFriendsLists();

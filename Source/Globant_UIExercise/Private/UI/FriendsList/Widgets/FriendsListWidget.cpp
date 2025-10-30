@@ -8,7 +8,6 @@
 #include "UI/FriendsList/Widgets/FriendToastNotificationWidget.h"
 #include "UI/System/GameUIManagerSubsystem.h"
 #include "UI/ToastNotification/ToastQueueManager.h"
-#include "UI/Tooltip/TooltipManager.h"
 #include "Components/ListView.h"
 
 void UFriendsListWidget::NativeConstruct()
@@ -49,16 +48,10 @@ void UFriendsListWidget::NativeConstruct()
 	ViewModel->OnFriendDisconnected.AddDynamic(this, &UFriendsListWidget::OnFriendDisconnectedEvent);
 	
 	ToastQueueManagerRef = UIManagerSubsystem->GetToastQueueManager();
-	TooltipManagerRef = UIManagerSubsystem->GetTooltipManager();
 
 	if (!ToastQueueManagerRef)
 	{
 		UE_LOG(LogTemp, Error, TEXT("UFriendsListWidget::NativeConstruct - ToastQueueManager not found in subsystem"));
-	}
-
-	if (!TooltipManagerRef)
-	{
-		UE_LOG(LogTemp, Error, TEXT("UFriendsListWidget::NativeConstruct - TooltipManager not found in subsystem"));
 	}
 	
 	PopulateFriendsLists();
@@ -74,9 +67,6 @@ void UFriendsListWidget::NativeDestruct()
 		ViewModel->OnFriendDisconnected.RemoveDynamic(this, &UFriendsListWidget::OnFriendDisconnectedEvent);
 	}
 	
-	// ✅ No need to hide tooltip - subsystem will handle cleanup
-	// TooltipManagerRef is not owned by this widget
-	
 	// Clear timers
 	if (const UWorld* World = GetWorld())
 	{
@@ -87,14 +77,10 @@ void UFriendsListWidget::NativeDestruct()
 		}
 	}
 	PendingRemovalTimers.Empty();
-	
-	// Clear maps
 	ConnectedFriendsMap.Empty();
 	DisconnectedFriendsMap.Empty();
 	
-	// Clear manager references (not owned by this widget)
 	ToastQueueManagerRef = nullptr;
-	TooltipManagerRef = nullptr;
 	
 	Super::NativeDestruct();
 }
@@ -201,18 +187,14 @@ void UFriendsListWidget::AddFriendToList(UListView* TargetListView, TMap<FString
 	UFriendDataObject* DataObject = UFriendDataObject::CreateFromFriendData(this, FriendData);
 	TargetMap.Add(Key, DataObject);
 	TargetListView->AddItem(DataObject);
+
+	NotifyFriendCountsChanged();
 	
 	if (UUserWidget* EntryWidget = GetEntryWidgetForItem(TargetListView, DataObject))
 	{
 		if (UFriendEntryWidget* FriendEntry = Cast<UFriendEntryWidget>(EntryWidget))
 		{
 			FriendEntry->PlayItemAddAnimation();
-			
-			// Set tooltip manager reference to avoid casting again from Entry itself
-			if (TooltipManagerRef)
-			{
-				FriendEntry->SetTooltipManager(TooltipManagerRef);
-			}
 		}
 
 		BP_OnItemAdded(TargetListView, EntryWidget);
@@ -283,6 +265,7 @@ void UFriendsListWidget::RemoveFriendFromListInternal(UListView* TargetListView,
 	
 	TargetListView->RemoveItem(DataObject);
 	TargetMap.Remove(Key);
+	NotifyFriendCountsChanged();
 	PendingRemovalTimers.Remove(Key);
 	
 	UE_LOG(LogTemp, Verbose, TEXT("UFriendsListWidget::RemoveFriendFromListInternal - Removed friend with key: %s"), *Key);
@@ -301,4 +284,12 @@ UUserWidget* UFriendsListWidget::GetEntryWidgetForItem(UListView* ListView, UObj
 	}
 	
 	return ListView->GetEntryWidgetFromItem(Item);
+}
+
+void UFriendsListWidget::NotifyFriendCountsChanged()
+{
+	const int32 ConnectedCount = ConnectedFriendsMap.Num();
+	const int32 DisconnectedCount = DisconnectedFriendsMap.Num();
+    
+	BP_OnFriendCountsUpdated(ConnectedCount, DisconnectedCount);
 }

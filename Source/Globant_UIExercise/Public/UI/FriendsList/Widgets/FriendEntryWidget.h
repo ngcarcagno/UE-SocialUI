@@ -9,12 +9,12 @@
 #include "FriendEntryWidget.generated.h"
 
 class UWidgetAnimation;
-class UTooltipManager;
 class UFriendTooltipWidget;
+struct FFriendData;
 
 /**
- * Widget entry for a single friend in the friends list
- * Implements IUserObjectListEntry for automatic ListView integration
+ * Friend entry widget for ListView
+ * Uses native UMG tooltip system - much simpler and more robust!
  */
 UCLASS()
 class GLOBANT_UIEXERCISE_API UFriendEntryWidget : public UUserWidget, public IUserObjectListEntry
@@ -22,74 +22,48 @@ class GLOBANT_UIEXERCISE_API UFriendEntryWidget : public UUserWidget, public IUs
 	GENERATED_BODY()
 
 public:
-	/** Get the current friend data */
-	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Friend Entry")
-	FFriendData GetFriendData() const { return CachedFriendData; }
-
-	/** Play fade-in animation (called when added to list) */
-	UFUNCTION(BlueprintCallable, Category = "Friend Entry|Animation")
+	/** Play item add animation */
+	UFUNCTION(BlueprintCallable, Category = "Friend Entry")
 	void PlayItemAddAnimation();
 
-	/** Play fade-out animation (called before removal from list) */
-	UFUNCTION(BlueprintCallable, Category = "Friend Entry|Animation")
-	float PlayItemRemoveAnimation();  // Returns animation duration
-
-	/** Set tooltip manager reference (called by parent widget) */
-	UFUNCTION(BlueprintCallable, Category = "Friend Entry|Tooltip")
-	void SetTooltipManager(UTooltipManager* Manager);
+	/** Play item remove animation and return duration */
+	UFUNCTION(BlueprintCallable, Category = "Friend Entry")
+	float PlayItemRemoveAnimation();
 
 protected:
-	/** Cached friend data for this entry */
-	UPROPERTY(BlueprintReadOnly, Category = "Friend Entry")
-	FFriendData CachedFriendData;
-	
-	/** Animation for adding item to list */
+	/** Tooltip widget class to instantiate */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Friend Entry")
+	TSubclassOf<UFriendTooltipWidget> TooltipWidgetClass;
+
+	/** Item add animation */
 	UPROPERTY(BlueprintReadOnly, Transient, meta = (BindWidgetAnimOptional))
 	TObjectPtr<UWidgetAnimation> ItemAddAnimation;
 
-	/** Animation for removing item from list */
+	/** Item remove animation */
 	UPROPERTY(BlueprintReadOnly, Transient, meta = (BindWidgetAnimOptional))
 	TObjectPtr<UWidgetAnimation> ItemRemoveAnimation;
 
-	/** Tooltip widget class to use */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Friend Entry|Tooltip")
-	TSubclassOf<UFriendTooltipWidget> TooltipWidgetClass;
-
-	// IUserObjectListEntry Interface
+	// IUserObjectListEntry interface
 	virtual void NativeOnListItemObjectSet(UObject* ListItemObject) override;
 	virtual void NativeOnItemSelectionChanged(bool bIsSelected) override;
 	
-	/** Called when friend data is updated - implement in BP to update UI */
+	virtual void NativeConstruct() override;
+
+	/** Called when friend data is updated */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Friend Entry", meta = (DisplayName = "On Friend Data Updated"))
 	void BP_OnFriendDataUpdated(const FFriendData& FriendData);
-	
-	// Hover events for tooltip
-	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
-	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
-
-	/** Called when mouse enters - implement in BP for custom hover effects */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Friend Entry", meta = (DisplayName = "On Hover Enter"))
-	void BP_OnHoverEnter();
-
-	/** Called when mouse leaves - implement in BP for custom hover effects */
-	UFUNCTION(BlueprintImplementableEvent, Category = "Friend Entry", meta = (DisplayName = "On Hover Leave"))
-	void BP_OnHoverLeave();
 
 private:
-	/** Tooltip manager reference */
+	/** Cached friend data */
+	FFriendData CachedFriendData;
+	
+	/** Tooltip widget instance (created once, reused) */
 	UPROPERTY()
-	TObjectPtr<UTooltipManager> TooltipManager;
+	TObjectPtr<UFriendTooltipWidget> TooltipWidgetInstance;
 
-	/** Currently active tooltip */
-	UPROPERTY()
-	TObjectPtr<UFriendTooltipWidget> ActiveTooltip;
-
-	/** Get animation duration safely */
+	/** Get animation duration */
 	float GetAnimationDuration(UWidgetAnimation* Animation) const;
-
-	/** Show tooltip for this friend */
-	void ShowFriendTooltip();
-
-	/** Hide tooltip */
-	void HideFriendTooltip();
+	
+	/** Create tooltip widget if needed */
+	void EnsureTooltipCreated();
 };
